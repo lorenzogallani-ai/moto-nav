@@ -348,6 +348,17 @@ public class Bridge extends Service {
                 if ("xtra".equals(b)) return Gps.assist(this);
                 if ("reset".equals(b)) return Gps.reset(this);
                 return gpsLine();
+            case "ig":
+                if ("on".equals(b)) {
+                    startService(new Intent(this, IphoneGpsService.class));
+                    return "GPS iPhone avviato";
+                }
+                if ("off".equals(b)) {
+                    stopService(new Intent(this, IphoneGpsService.class));
+                    return "GPS iPhone fermato";
+                }
+                if ("mock".equals(b)) return "finta: " + IphoneGps.setMock(this, !"off".equals(w.length > 2 ? w[2] : "")) + " " + IphoneGps.mockState;
+                return IphoneGps.status(this);
             case "nav":
                 return nav(cmd.substring(3).trim());
             case "open":
@@ -376,7 +387,7 @@ public class Bridge extends Service {
                 return update();
             case "help":
                 return "ping · stato · log N · sc start|stop|int|sniff on/off/all|poll on/off|read DST REG LEN|scan [DST FROM TO]|dump|diff|pick MAC (scritture disattivate)"
-                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
+                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
             default:
                 return "comando sconosciuto (help)";
         }

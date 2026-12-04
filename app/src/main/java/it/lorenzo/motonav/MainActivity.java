@@ -716,8 +716,13 @@ public class MainActivity extends Activity {
 
     private void moreDialog() {
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setItems(new String[]{"Elenco app", "Impostazioni", "Configurazione iniziale", "Banco prove (Claude)",
-                        "Porto: " + store.portName() + " (tocca per usare la posizione attuale)"}, (d, w) -> {
+                .setItems(new String[]{"GPS dall'iPhone (prova)", "Elenco app", "Impostazioni", "Configurazione iniziale", "Banco prove (Claude)",
+                        "Porto: " + store.portName() + " (tocca per usare la posizione attuale)"}, (d, w0) -> {
+                    if (w0 == 0) {
+                        startActivity(new Intent(this, IphoneGpsActivity.class));
+                        return;
+                    }
+                    int w = w0 - 1;
                     if (w == 0) startActivity(new Intent(this, AppsActivity.class));
                     else if (w == 1) settingsDialog();
                     else if (w == 2) startActivity(new Intent(this, SetupActivity.class));

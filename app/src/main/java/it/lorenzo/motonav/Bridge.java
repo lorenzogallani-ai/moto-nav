@@ -809,7 +809,9 @@ public class Bridge extends Service {
             return;
         }
         String ssid = IphoneGps.wifiName(this);
-        if (ssid.length() > 0 && !ssid.equals(prefs.getString("hotspotSsid", ""))) {
+        boolean realName = ssid.length() > 0 && !ssid.equals("nessuna rete") && !ssid.equals("Wi-Fi spento") && !ssid.equals("?")
+                && !ssid.equals("<unknown ssid>");
+        if (realName && !ssid.equals(prefs.getString("hotspotSsid", ""))) {
             prefs.edit().putString("hotspotSsid", ssid).apply();
             Dbg.log("viaggio", "hotspot dell'iPhone memorizzato: " + ssid);
         }

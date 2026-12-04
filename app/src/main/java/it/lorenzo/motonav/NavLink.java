@@ -52,6 +52,13 @@ final class NavLink {
 
     /** Controllo periodico (dal banco prove): spegne tutto se il navigatore non si usa più. */
     static void tick(Context c) {
+        // chi c'è davanti adesso? (a schermo spento resta l'ultima app vista: se era il navigatore, il viaggio continua)
+        String now = KeyService.currentPackage();
+        if (now != null && !now.startsWith("com.android.systemui") && !now.contains("inputmethod")) {
+            if (!now.equals(fgPkg)) Dbg.log("viaggio", "app davanti: " + now);
+            fgPkg = now;
+            if (isNavApp(now) && !active) start(c, "navigatore aperto");
+        }
         if (isNavApp(fgPkg)) lastNavSeen = System.currentTimeMillis();
         if (active && !onHotspot(c) && System.currentTimeMillis() - lastJoinTry > 8000) joinHotspot(c);
         if (active && System.currentTimeMillis() - lastNavSeen > IDLE_MS) stop(c, "navigatore chiuso da " + (IDLE_MS / 60000) + " min");

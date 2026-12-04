@@ -116,6 +116,18 @@ public class KeyService extends AccessibilityService {
 
     // ===================== mani a distanza (banco prove) =====================
 
+    /** App attualmente davanti (null se lo schermo è spento o non leggibile). */
+    static String currentPackage() {
+        KeyService k = instance;
+        if (k == null) return null;
+        try {
+            AccessibilityNodeInfo r = k.getRootInActiveWindow();
+            return r == null || r.getPackageName() == null ? null : r.getPackageName().toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     static String ui(String[] w) {
         KeyService k = instance;
         if (k == null) return "servizio accessibilità di MotoNav spento: va acceso a mano in Impostazioni → Accessibilità";

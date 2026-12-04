@@ -776,13 +776,22 @@ public class Bridge extends Service {
 
     /** Sull'hotspot dell'iPhone il GPS dell'iPhone parte da solo e passa a tutte le app. */
     private void autoIphoneGps() {
+        // posizione fittizia solo finché arrivano posizioni fresche dall'iPhone, altrimenti Android torna al suo GPS
+        if (IphoneGps.mockOn && (!IphoneGps.isRunning() || IphoneGps.ageMs() < 0 || IphoneGps.ageMs() > 20000)) {
+            IphoneGps.setMock(this, false);
+            Dbg.log("igps", "niente dati dall'iPhone: torno al GPS dell'orologio");
+        }
         if (!prefs.getBoolean("igAuto", true)) return;
-        if (!IphoneGps.HOTSPOT_IP.equals(IphoneGps.findHost(this))) return;
+        if (!IphoneGps.HOTSPOT_IP.equals(IphoneGps.findHost(this))) {
+            if (IphoneGps.isRunning() && IphoneGps.ageMs() > 60000) stopService(new Intent(this, IphoneGpsService.class));
+            return;
+        }
         if (!IphoneGps.isRunning()) {
             startService(new Intent(this, IphoneGpsService.class));
             Dbg.log("igps", "hotspot iPhone: GPS dall'iPhone avviato da solo");
         }
-        if (!IphoneGps.mockOn && IphoneGps.valid && System.currentTimeMillis() - lastMockTry > 60000) {
+        if (!IphoneGps.mockOn && IphoneGps.valid && IphoneGps.ageMs() >= 0 && IphoneGps.ageMs() < 5000
+                && System.currentTimeMillis() - lastMockTry > 30000) {
             lastMockTry = System.currentTimeMillis();
             IphoneGps.setMock(this, true);
         }

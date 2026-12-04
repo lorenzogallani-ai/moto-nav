@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         ClaudeActivity.closeFirefoxIfIdle(this);
+        askHandsIfOff();
         showBattery(registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
         renderDests();
         Gps.assistIfStale(this, online());
@@ -958,5 +959,25 @@ public class MainActivity extends Activity {
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    /** Dopo un aggiornamento Android spegne l'Accessibilità di MotoNav: lo segnala una volta per versione. */
+    private void askHandsIfOff() {
+        if (KeyService.instance != null) return;
+        android.content.SharedPreferences p = getSharedPreferences("motonav", MODE_PRIVATE);
+        int v;
+        try {
+            v = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception e) {
+            return;
+        }
+        if (p.getInt("handsAsked", 0) == v) return;
+        p.edit().putInt("handsAsked", v).apply();
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Mani di Claude spente")
+                .setMessage("Con l'aggiornamento Android ha spento l'Accessibilità di MotoNav. Riaccendila per permettere a Claude di leggere lo schermo e toccare i pulsanti.")
+                .setPositiveButton("Riaccendi", (d, w) -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("Non ora", null)
+                .show();
     }
 }

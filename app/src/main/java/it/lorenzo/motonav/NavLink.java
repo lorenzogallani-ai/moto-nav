@@ -1,0 +1,180 @@
+package it.lorenzo.motonav;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.wifi.WifiConfiguration;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * "Modalità viaggio" automatica: quando parte la navigazione (pulsante destinazione o Google Maps in primo piano)
+ *  1. l'orologio si fa vedere dall'iPhone via Bluetooth  -> sull'iPhone scatta l'automazione che apre GPS2IP;
+ *  2. si collega all'hotspot dell'iPhone                 -> internet + GPS dell'iPhone;
+ *  3. avvia il GPS dall'iPhone (e la posizione fittizia appena arrivano dati).
+ * Quando Google Maps non è più in uso da qualche minuto spegne tutto e torna alla rete Wi-Fi di prima.
+ */
+final class NavLink {
+    private NavLink() {
+    }
+
+    static final String MAPS = "com.google.android.apps.maps";
+    static final long IDLE_MS = 3 * 60 * 1000L;
+
+    static volatile boolean active = false;
+    static volatile long lastNavSeen = 0;
+    static volatile String fgPkg = "";
+
+    private static SharedPreferences p(Context c) {
+        return c.getSharedPreferences("motonav", Context.MODE_PRIVATE);
+    }
+
+    static boolean enabled(Context c) {
+        return p(c).getBoolean("navLinkAuto", true);
+    }
+
+    /** Chiamato dall'Accessibilità a ogni cambio di app in primo piano. */
+    static void onForeground(Context c, String pkg) {
+        if (pkg == null || pkg.equals(fgPkg)) return;
+        fgPkg = pkg;
+        if (isNavApp(pkg)) {
+            lastNavSeen = System.currentTimeMillis();
+            start(c, "aperto " + pkg);
+        }
+    }
+
+    static boolean isNavApp(String pkg) {
+        return MAPS.equals(pkg) || pkg.startsWith("net.osmand") || "app.organicmaps".equals(pkg);
+    }
+
+    /** Controllo periodico (dal banco prove): spegne tutto se il navigatore non si usa più. */
+    static void tick(Context c) {
+        if (isNavApp(fgPkg)) lastNavSeen = System.currentTimeMillis();
+        if (active && System.currentTimeMillis() - lastNavSeen > IDLE_MS) stop(c, "navigatore chiuso da " + (IDLE_MS / 60000) + " min");
+    }
+
+    static synchronized void start(Context c, String why) {
+        lastNavSeen = System.currentTimeMillis();
+        if (!enabled(c) || active) return;
+        active = true;
+        Dbg.log("viaggio", "INIZIO (" + why + ")");
+        // 1. campanello Bluetooth per l'automazione dell'iPhone
+        if (p(c).getBoolean("navLinkBt", true)) {
+            try {
+                c.startService(new Intent(c, RemoteService.class));
+                Dbg.log("viaggio", "Bluetooth: mi faccio vedere dall'iPhone");
+            } catch (Exception e) {
+                Dbg.log("viaggio", "Bluetooth non avviato: " + e);
+            }
+        }
+        // 2. hotspot dell'iPhone
+        joinHotspot(c);
+        // 3. GPS dall'iPhone
+        try {
+            c.startService(new Intent(c, IphoneGpsService.class));
+        } catch (Exception e) {
+            Dbg.log("viaggio", "GPS iPhone non avviato: " + e);
+        }
+    }
+
+    static synchronized void stop(Context c, String why) {
+        if (!active) return;
+        active = false;
+        Dbg.log("viaggio", "FINE (" + why + ")");
+        try {
+            c.stopService(new Intent(c, IphoneGpsService.class));
+        } catch (Exception ignored) {
+        }
+        if (p(c).getBoolean("navLinkBt", true)) {
+            try {
+                c.startService(new Intent(c, RemoteService.class).setAction(RemoteService.ACTION_STOP));
+            } catch (Exception ignored) {
+            }
+        }
+        backToPreviousWifi(c);
+    }
+
+    // ===================== Wi-Fi =====================
+
+    /** Rete dell'hotspot: quella salvata in preferenze, altrimenti la prima rete salvata che contiene "iphone". */
+    static WifiConfiguration hotspotConfig(Context c) {
+        try {
+            WifiManager wm = wm(c);
+            List<WifiConfiguration> list = wm.getConfiguredNetworks();
+            if (list == null) return null;
+            String want = p(c).getString("hotspotSsid", "");
+            for (WifiConfiguration w : list) {
+                String s = w.SSID == null ? "" : w.SSID.replace("\"", "");
+                if (!want.isEmpty() ? s.equals(want) : s.toLowerCase(Locale.ROOT).contains("iphone")) return w;
+            }
+        } catch (Exception e) {
+            Dbg.log("viaggio", "reti salvate non lette: " + e);
+        }
+        return null;
+    }
+
+    static void joinHotspot(Context c) {
+        try {
+            WifiManager wm = wm(c);
+            if (!wm.isWifiEnabled()) wm.setWifiEnabled(true);
+            WifiConfiguration hs = hotspotConfig(c);
+            if (hs == null) {
+                Dbg.log("viaggio", "hotspot iPhone non trovato tra le reti salvate");
+                return;
+            }
+            WifiInfo cur = wm.getConnectionInfo();
+            int curId = cur == null ? -1 : cur.getNetworkId();
+            if (curId == hs.networkId) {
+                Dbg.log("viaggio", "già sull'hotspot " + hs.SSID);
+                return;
+            }
+            p(c).edit().putInt("prevWifiId", curId).apply();
+            // l'hotspot diventa la rete preferita finché dura il viaggio
+            boolean ok = wm.enableNetwork(hs.networkId, true);
+            wm.reconnect();
+            Dbg.log("viaggio", "passo all'hotspot " + hs.SSID + " (" + ok + "), prima ero su rete " + curId);
+        } catch (Exception e) {
+            Dbg.log("viaggio", "hotspot: " + e);
+        }
+    }
+
+    static void backToPreviousWifi(Context c) {
+        try {
+            WifiManager wm = wm(c);
+            // riabilita tutte le reti salvate (enableNetwork con "true" aveva disattivato le altre)
+            List<WifiConfiguration> list = wm.getConfiguredNetworks();
+            if (list != null) for (WifiConfiguration w : list) wm.enableNetwork(w.networkId, false);
+            int prev = p(c).getInt("prevWifiId", -1);
+            if (prev >= 0) {
+                wm.enableNetwork(prev, false);
+                // si lascia scegliere ad Android tra le reti in zona, preferendo quella di prima
+                WifiInfo cur = wm.getConnectionInfo();
+                WifiConfiguration hs = hotspotConfig(c);
+                if (hs != null && cur != null && cur.getNetworkId() == hs.networkId) {
+                    wm.disconnect();
+                    wm.enableNetwork(prev, true);
+                    wm.reconnect();
+                    for (WifiConfiguration w : list) wm.enableNetwork(w.networkId, false);
+                }
+                Dbg.log("viaggio", "torno alla rete di prima (" + prev + ")");
+            }
+            p(c).edit().putInt("prevWifiId", -1).apply();
+        } catch (Exception e) {
+            Dbg.log("viaggio", "rete di prima: " + e);
+        }
+    }
+
+    private static WifiManager wm(Context c) {
+        return (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+    }
+
+    static String status(Context c) {
+        WifiConfiguration hs = hotspotConfig(c);
+        return "viaggio " + (active ? "ATTIVO" : "spento") + " · auto " + enabled(c) + " · app davanti " + fgPkg
+                + " · navigatore visto " + (lastNavSeen == 0 ? "mai" : ((System.currentTimeMillis() - lastNavSeen) / 1000) + "s fa")
+                + " · hotspot salvato " + (hs == null ? "NESSUNO" : hs.SSID);
+    }
+}

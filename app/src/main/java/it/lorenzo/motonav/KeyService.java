@@ -101,6 +101,13 @@ public class KeyService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event != null && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.getPackageName() != null) {
+            String pkg = event.getPackageName().toString();
+            // tastiera, finestre di sistema e MotoNav stesso non cambiano "l'app che stai usando"
+            if (!pkg.startsWith("com.android.systemui") && !pkg.contains("inputmethod") && !pkg.equals(getPackageName()))
+                NavLink.onForeground(this, pkg);
+            else if (pkg.equals(getPackageName())) NavLink.fgPkg = pkg;
+        }
     }
 
     @Override

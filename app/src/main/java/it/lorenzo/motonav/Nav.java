@@ -46,6 +46,7 @@ class Nav {
     }
 
     static void go(Activity a, Store s, double lat, double lon, String name) {
+        NavLink.start(a, "destinazione " + name);
         String pkg = pick(a, s.navApp());
         Intent i;
         if (pkg == null) {
@@ -78,6 +79,7 @@ class Nav {
 
     /** Ricerca libera quando non abbiamo le coordinate. */
     static void search(Activity a, Store s, String query) {
+        NavLink.start(a, "ricerca " + query);
         String pkg = pick(a, s.navApp());
         if (GMAPS.equals(pkg)) {
             // Google Maps cerca l'indirizzo e parte subito in navigazione, col mezzo giusto

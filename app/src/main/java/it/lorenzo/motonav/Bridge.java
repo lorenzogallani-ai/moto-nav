@@ -148,6 +148,7 @@ public class Bridge extends Service {
                 autoIphoneGps();
                 screenWhileCharging();
                 ClaudeActivity.closeFirefoxIfIdle(this);
+                NavLink.tick(this);
                 pollCommands(issue);
                 long now = System.currentTimeMillis();
                 if ((Dbg.seq() != lastDiarySeq && now - lastDiaryAt > 4000) || now - lastDiaryAt > 30000) {
@@ -360,6 +361,20 @@ public class Bridge extends Service {
                 return screenTimeout(b.isEmpty() ? "30" : b);
             case "apk":
                 return w.length > 1 ? downloadApk(w[1], "App") : "uso: apk URL";
+            case "viaggio":
+                if ("on".equals(b)) {
+                    NavLink.start(this, "comando");
+                    return NavLink.status(this);
+                }
+                if ("off".equals(b)) {
+                    NavLink.stop(this, "comando");
+                    return NavLink.status(this);
+                }
+                if ("auto".equals(b)) {
+                    prefs.edit().putBoolean("navLinkAuto", !(w.length > 2 && "off".equals(w[2]))).apply();
+                    return NavLink.status(this);
+                }
+                return NavLink.status(this);
             case "firefox":
                 return downloadApk(FIREFOX_URL, "Firefox 143");
             case "ui":
@@ -404,7 +419,7 @@ public class Bridge extends Service {
                 return update();
             case "help":
                 return "ping · stato · log N · sc start|stop|int|sniff on/off/all|poll on/off|read DST REG LEN|scan [DST FROM TO]|dump|diff|pick MAC (scritture disattivate)"
-                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · ui dump|click testo [n]|find testo|scroll|back|home|tap x y|wait ms|open about|dev|access|wifi|igps · apk URL · firefox · schermo MIN|mai|carica on/off · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
+                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · ui dump|click testo [n]|find testo|scroll|back|home|tap x y|wait ms|open about|dev|access|wifi|igps · viaggio on|off|auto on/off · apk URL · firefox · schermo MIN|mai|carica on/off · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
             default:
                 return "comando sconosciuto (help)";
         }
@@ -842,6 +857,7 @@ public class Bridge extends Service {
         sb.append("TELECOMANDO: ").append(RemoteService.status).append(" · ").append(RemoteService.diag()).append('\n');
         sb.append("GPS: ").append(gpsLine()).append('\n');
         sb.append("IPHONE: ").append(IphoneGps.status(this)).append('\n');
+        sb.append("VIAGGIO: ").append(NavLink.status(this)).append('\n');
         sb.append("MANI: ").append(KeyService.instance != null ? "attive" : "spente (accessibilità)");
         return sb.toString();
     }

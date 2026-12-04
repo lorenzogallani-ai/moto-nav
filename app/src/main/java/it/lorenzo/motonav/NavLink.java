@@ -53,6 +53,7 @@ final class NavLink {
     /** Controllo periodico (dal banco prove): spegne tutto se il navigatore non si usa più. */
     static void tick(Context c) {
         if (isNavApp(fgPkg)) lastNavSeen = System.currentTimeMillis();
+        if (active && !onHotspot(c) && System.currentTimeMillis() - lastJoinTry > 8000) joinHotspot(c);
         if (active && System.currentTimeMillis() - lastNavSeen > IDLE_MS) stop(c, "navigatore chiuso da " + (IDLE_MS / 60000) + " min");
     }
 
@@ -116,8 +117,15 @@ final class NavLink {
         return null;
     }
 
+    private static long lastJoinTry = 0;
+
+    /**
+     * Passa all'hotspot solo se l'iPhone lo sta trasmettendo (l'iPhone lo nasconde dopo un po' se nessuno lo usa):
+     * così, finché non è visibile, l'orologio resta sulla rete che ha e non rimane mai senza Wi-Fi.
+     */
     static void joinHotspot(Context c) {
         try {
+            lastJoinTry = System.currentTimeMillis();
             WifiManager wm = wm(c);
             if (!wm.isWifiEnabled()) wm.setWifiEnabled(true);
             WifiConfiguration hs = hotspotConfig(c);
@@ -127,17 +135,32 @@ final class NavLink {
             }
             WifiInfo cur = wm.getConnectionInfo();
             int curId = cur == null ? -1 : cur.getNetworkId();
-            if (curId == hs.networkId) {
-                Dbg.log("viaggio", "già sull'hotspot " + hs.SSID);
+            if (curId == hs.networkId) return;
+            String want = hs.SSID == null ? "" : hs.SSID.replace("\"", "");
+            boolean visible = false;
+            List<android.net.wifi.ScanResult> res = wm.getScanResults();
+            if (res != null) for (android.net.wifi.ScanResult r : res) if (want.equals(r.SSID)) visible = true;
+            wm.startScan(); // risultati freschi per il prossimo tentativo
+            if (!visible) {
+                Dbg.log("viaggio", "hotspot \"" + want + "\" non visibile: apri Hotspot personale sull'iPhone");
                 return;
             }
-            p(c).edit().putInt("prevWifiId", curId).apply();
-            // l'hotspot diventa la rete preferita finché dura il viaggio
+            if (p(c).getInt("prevWifiId", -1) < 0 && curId >= 0) p(c).edit().putInt("prevWifiId", curId).apply();
             boolean ok = wm.enableNetwork(hs.networkId, true);
             wm.reconnect();
-            Dbg.log("viaggio", "passo all'hotspot " + hs.SSID + " (" + ok + "), prima ero su rete " + curId);
+            Dbg.log("viaggio", "hotspot visibile: mi collego a " + want + " (" + ok + ")");
         } catch (Exception e) {
             Dbg.log("viaggio", "hotspot: " + e);
+        }
+    }
+
+    static boolean onHotspot(Context c) {
+        try {
+            WifiConfiguration hs = hotspotConfig(c);
+            WifiInfo cur = wm(c).getConnectionInfo();
+            return hs != null && cur != null && cur.getNetworkId() == hs.networkId;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -175,6 +198,6 @@ final class NavLink {
         WifiConfiguration hs = hotspotConfig(c);
         return "viaggio " + (active ? "ATTIVO" : "spento") + " · auto " + enabled(c) + " · app davanti " + fgPkg
                 + " · navigatore visto " + (lastNavSeen == 0 ? "mai" : ((System.currentTimeMillis() - lastNavSeen) / 1000) + "s fa")
-                + " · hotspot salvato " + (hs == null ? "NESSUNO" : hs.SSID);
+                + " · hotspot salvato " + (hs == null ? "NESSUNO" : hs.SSID) + (onHotspot(c) ? " (COLLEGATO)" : "");
     }
 }

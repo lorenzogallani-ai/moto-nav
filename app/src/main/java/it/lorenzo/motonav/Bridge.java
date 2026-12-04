@@ -127,6 +127,15 @@ public class Bridge extends Service {
         Dbg.log("ponte", "avvio banco prove v" + version());
         while (running) {
             try {
+                // lavori locali: girano anche senza internet
+                try {
+                    autoIphoneGps();
+                    screenWhileCharging();
+                    ClaudeActivity.closeFirefoxIfIdle(this);
+                    NavLink.tick(this);
+                } catch (Exception e) {
+                    Dbg.log("ponte", "lavori locali: " + e);
+                }
                 if (!online()) {
                     set("Aspetto internet (Wi-Fi o hotspot dell'iPhone)");
                     linked = false;
@@ -145,10 +154,6 @@ public class Bridge extends Service {
                 }
                 linked = true;
                 userCode = null;
-                autoIphoneGps();
-                screenWhileCharging();
-                ClaudeActivity.closeFirefoxIfIdle(this);
-                NavLink.tick(this);
                 pollCommands(issue);
                 long now = System.currentTimeMillis();
                 if ((Dbg.seq() != lastDiarySeq && now - lastDiaryAt > 4000) || now - lastDiaryAt > 30000) {

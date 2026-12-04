@@ -545,6 +545,9 @@ public class Bridge extends Service {
             case "dev": a = android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS; break;
             case "access": a = android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS; break;
             case "wifi": a = android.provider.Settings.ACTION_WIFI_SETTINGS; break;
+            case "claude":
+                startActivity(new Intent(this, ClaudeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return "aperto Claude";
             case "igps":
                 startActivity(new Intent(this, IphoneGpsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return "aperta la prova GPS iPhone";

@@ -258,7 +258,10 @@ public class MainActivity extends Activity {
         motoBtn.setOnClickListener(v -> toggleMoto());
         TextView more = bigButton("⋯", 0xFF262626, 24);
         more.setOnClickListener(v -> moreDialog());
+        TextView claude = bigButton("CLAUDE", 0xFF3A2A22, 17);
+        claude.setOnClickListener(v -> startActivity(new Intent(this, ClaudeActivity.class)));
         dock.addView(motoBtn, cell(1f, 52));
+        dock.addView(claude, cell(0.75f, 52));
         dock.addView(more, cell(0.35f, 52));
         home.addView(dock, new LinearLayout.LayoutParams(-1, -2));
 

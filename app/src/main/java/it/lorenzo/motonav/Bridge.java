@@ -608,7 +608,9 @@ public class Bridge extends Service {
         if (w.length < 3) return "uso: set chiave valore";
         Object cur = prefs.getAll().get(w[1]);
         SharedPreferences.Editor e = prefs.edit();
-        String v = w[2];
+        StringBuilder vb = new StringBuilder(w[2]);
+        for (int i = 3; i < w.length; i++) vb.append(' ').append(w[i]);
+        String v = vb.toString();
         if (cur instanceof Boolean) e.putBoolean(w[1], Boolean.parseBoolean(v));
         else if (cur instanceof Integer) e.putInt(w[1], Integer.parseInt(v));
         else if (cur instanceof Long) e.putLong(w[1], Long.parseLong(v));
@@ -800,6 +802,11 @@ public class Bridge extends Service {
         if (!IphoneGps.HOTSPOT_IP.equals(IphoneGps.findHost(this))) {
             if (IphoneGps.isRunning() && IphoneGps.ageMs() > 60000) stopService(new Intent(this, IphoneGpsService.class));
             return;
+        }
+        String ssid = IphoneGps.wifiName(this);
+        if (ssid.length() > 0 && !ssid.equals(prefs.getString("hotspotSsid", ""))) {
+            prefs.edit().putString("hotspotSsid", ssid).apply();
+            Dbg.log("viaggio", "hotspot dell'iPhone memorizzato: " + ssid);
         }
         if (!IphoneGps.isRunning()) {
             startService(new Intent(this, IphoneGpsService.class));

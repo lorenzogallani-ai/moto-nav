@@ -61,6 +61,7 @@ final class NavLink {
         }
         if (isNavApp(fgPkg)) lastNavSeen = System.currentTimeMillis();
         if (active && !onHotspot(c) && System.currentTimeMillis() - lastJoinTry > 8000) joinHotspot(c);
+        safetyNet(c);
         if (active && System.currentTimeMillis() - lastNavSeen > IDLE_MS) stop(c, "navigatore chiuso da " + (IDLE_MS / 60000) + " min");
     }
 
@@ -158,6 +159,37 @@ final class NavLink {
             Dbg.log("viaggio", "hotspot visibile: mi collego a " + want + " (" + ok + ")");
         } catch (Exception e) {
             Dbg.log("viaggio", "hotspot: " + e);
+        }
+    }
+
+    private static long noWifiSince = 0;
+
+    /**
+     * Rete di sicurezza: se l'orologio resta senza Wi-Fi (l'hotspot dell'iPhone è sparito) per più di 30 secondi,
+     * riabilita tutte le reti salvate così si ricollega da solo a casa o in ufficio.
+     */
+    static void safetyNet(Context c) {
+        try {
+            WifiManager wm = wm(c);
+            WifiInfo cur = wm.getConnectionInfo();
+            boolean connected = cur != null && cur.getNetworkId() != -1 && cur.getSupplicantState() == android.net.wifi.SupplicantState.COMPLETED;
+            if (connected) {
+                noWifiSince = 0;
+                return;
+            }
+            if (noWifiSince == 0) {
+                noWifiSince = System.currentTimeMillis();
+                return;
+            }
+            if (System.currentTimeMillis() - noWifiSince > 30000) {
+                List<WifiConfiguration> list = wm.getConfiguredNetworks();
+                if (list != null) for (WifiConfiguration w : list) wm.enableNetwork(w.networkId, false);
+                wm.reconnect();
+                noWifiSince = System.currentTimeMillis();
+                Dbg.log("viaggio", "senza Wi-Fi da 30 s: riabilito tutte le reti salvate");
+            }
+        } catch (Exception e) {
+            Dbg.log("viaggio", "rete di sicurezza: " + e);
         }
     }
 

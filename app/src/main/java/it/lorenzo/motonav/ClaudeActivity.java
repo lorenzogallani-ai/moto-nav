@@ -37,10 +37,32 @@ public class ClaudeActivity extends Activity {
     private ValueCallback<Uri[]> fileCb;
     private PermissionRequest pendingMic;
 
+    static final String[] FIREFOX = {"org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix"};
+
+    /** Firefox ha un motore moderno: se c'è, claude.ai si apre lì (la WebView di sistema è Chrome 52). */
+    static boolean openInFirefox(android.content.Context c) {
+        for (String pkg : FIREFOX) {
+            try {
+                c.getPackageManager().getPackageInfo(pkg, 0);
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(HOME)).setPackage(pkg)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(i);
+                Dbg.log("claude", "aperto in " + pkg);
+                return true;
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!getIntent().getBooleanExtra("webview", false) && openInFirefox(this)) {
+            finish();
+            return;
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

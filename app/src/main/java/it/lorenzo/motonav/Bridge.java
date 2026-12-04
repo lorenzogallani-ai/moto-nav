@@ -399,7 +399,7 @@ public class Bridge extends Service {
                 return update();
             case "help":
                 return "ping · stato · log N · sc start|stop|int|sniff on/off/all|poll on/off|read DST REG LEN|scan [DST FROM TO]|dump|diff|pick MAC (scritture disattivate)"
-                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · ui dump|click testo [n]|find testo|scroll|back|home|tap x y|wait ms|open about|dev|access|wifi|igps · schermo MIN|mai|carica on/off · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
+                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · ui dump|click testo [n]|find testo|scroll|back|home|tap x y|wait ms|open about|dev|access|wifi|igps · apk URL · firefox · schermo MIN|mai|carica on/off · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
             default:
                 return "comando sconosciuto (help)";
         }
@@ -545,6 +545,10 @@ public class Bridge extends Service {
             case "dev": a = android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS; break;
             case "access": a = android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS; break;
             case "wifi": a = android.provider.Settings.ACTION_WIFI_SETTINGS; break;
+            case "apk":
+                return w.length > 1 ? downloadApk(w[1], "App") : "uso: apk URL";
+            case "firefox":
+                return downloadApk(FIREFOX_URL, "Firefox 143");
             case "claude":
                 startActivity(new Intent(this, ClaudeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return "aperto Claude";
@@ -628,10 +632,17 @@ public class Bridge extends Service {
 
     private long downloadId = -1;
 
+    static final String FIREFOX_URL = "https://archive.mozilla.org/pub/fenix/releases/143.0.4/android/fenix-143.0.4-android-armeabi-v7a/fenix-143.0.4.multi.android-armeabi-v7a.apk";
+
     private String update() {
+        return downloadApk(APK_URL, "MotoNav aggiornamento");
+    }
+
+    /** Scarica un APK qualsiasi e apre la schermata INSTALLA (serve un tocco sull'orologio). */
+    private String downloadApk(String url, String title) {
         DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(APK_URL))
-                .setTitle("MotoNav aggiornamento")
+        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url))
+                .setTitle(title)
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "moto-nav-" + System.currentTimeMillis() + ".apk");
@@ -645,8 +656,16 @@ public class Bridge extends Service {
                 } catch (Exception ignored) {
                 }
                 Uri u = dm.getUriForDownloadedFile(downloadId);
-                Dbg.log("ponte", "aggiornamento scaricato: " + u);
-                if (u == null) return;
+                Dbg.log("ponte", title + " scaricato: " + u);
+                if (u == null) {
+                    try (android.database.Cursor cur = dm.query(new DownloadManager.Query().setFilterById(downloadId))) {
+                        if (cur != null && cur.moveToFirst())
+                            Dbg.log("ponte", "download fallito: stato " + cur.getInt(cur.getColumnIndex(DownloadManager.COLUMN_STATUS))
+                                    + " motivo " + cur.getInt(cur.getColumnIndex(DownloadManager.COLUMN_REASON)));
+                    } catch (Exception ignored) {
+                    }
+                    return;
+                }
                 Intent inst = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try {
@@ -656,7 +675,7 @@ public class Bridge extends Service {
                 }
             }
         }, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
-        return "scarico l'ultima versione: sull'orologio comparirà INSTALLA";
+        return "scarico " + title + ": sull'orologio comparirà INSTALLA";
     }
 
     // ===================== GPS =====================

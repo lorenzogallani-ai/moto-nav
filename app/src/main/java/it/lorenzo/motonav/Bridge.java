@@ -146,6 +146,7 @@ public class Bridge extends Service {
                 linked = true;
                 userCode = null;
                 autoIphoneGps();
+                screenWhileCharging();
                 pollCommands(issue);
                 long now = System.currentTimeMillis();
                 if ((Dbg.seq() != lastDiarySeq && now - lastDiaryAt > 4000) || now - lastDiaryAt > 30000) {
@@ -349,6 +350,13 @@ public class Bridge extends Service {
                 if ("xtra".equals(b)) return Gps.assist(this);
                 if ("reset".equals(b)) return Gps.reset(this);
                 return gpsLine();
+            case "schermo":
+                if ("carica".equals(b)) {
+                    boolean on = !(w.length > 2 && "off".equals(w[2]));
+                    prefs.edit().putBoolean("screenOnCharging", on).apply();
+                    return "schermo acceso in carica: " + on;
+                }
+                return screenTimeout(b.isEmpty() ? "30" : b);
             case "ui":
                 if ("open".equals(b)) return openSettings(w.length > 2 ? w[2] : "");
                 return KeyService.ui(w);
@@ -391,7 +399,7 @@ public class Bridge extends Service {
                 return update();
             case "help":
                 return "ping · stato · log N · sc start|stop|int|sniff on/off/all|poll on/off|read DST REG LEN|scan [DST FROM TO]|dump|diff|pick MAC (scritture disattivate)"
-                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · ui dump|click testo [n]|find testo|scroll|back|home|tap x y|wait ms|open about|dev|access|wifi|igps · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
+                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · ui dump|click testo [n]|find testo|scroll|back|home|tap x y|wait ms|open about|dev|access|wifi|igps · schermo MIN|mai|carica on/off · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
             default:
                 return "comando sconosciuto (help)";
         }
@@ -758,6 +766,37 @@ public class Bridge extends Service {
     }
 
     private long lastMockTry = 0;
+    private android.os.PowerManager.WakeLock screenLock;
+
+    /** In carica lo schermo resta acceso (si può spegnere col tasto); staccato, torna normale. */
+    @SuppressWarnings("deprecation")
+    private void screenWhileCharging() {
+        Intent bat = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        boolean plugged = bat != null && bat.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+        boolean want = plugged && prefs.getBoolean("screenOnCharging", true);
+        try {
+            if (want && (screenLock == null || !screenLock.isHeld())) {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                screenLock = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "motonav:carica");
+                screenLock.acquire();
+                Dbg.log("schermo", "in carica: schermo sempre acceso");
+            } else if (!want && screenLock != null && screenLock.isHeld()) {
+                screenLock.release();
+                Dbg.log("schermo", "staccato: spegnimento automatico normale");
+            }
+        } catch (Exception e) {
+            Dbg.log("schermo", "errore " + e);
+        }
+    }
+
+    /** Tempo di spegnimento automatico dello schermo, in minuti ("mai" = il massimo possibile). */
+    private String screenTimeout(String v) {
+        if (!android.provider.Settings.System.canWrite(this)) return "manca il permesso Modifica impostazioni di sistema";
+        int ms = "mai".equals(v) ? Integer.MAX_VALUE : Integer.parseInt(v) * 60 * 1000;
+        android.provider.Settings.System.putInt(getContentResolver(), android.provider.Settings.System.SCREEN_OFF_TIMEOUT, ms);
+        return "spegnimento schermo: " + (("mai".equals(v)) ? "mai" : v + " min") + " (letto: "
+                + android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_OFF_TIMEOUT, -1) + " ms)";
+    }
 
     private String snapshot() {
         StringBuilder sb = new StringBuilder();

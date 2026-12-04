@@ -61,19 +61,33 @@ class Nav {
             i = new Intent(Intent.ACTION_VIEW, u);
             i.setPackage(pkg);
         } else if (pkg.equals(GMAPS)) {
-            i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + lat + "," + lon + "&mode=" + (s.isScooter() ? "b" : "d")));
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + lat + "," + lon + "&mode=" + gMode(s)));
             i.setPackage(pkg);
         } else {
             i = geoIntent(lat, lon, name);
             i.setPackage(pkg);
         }
+        Dbg.log("nav", "navigazione verso " + name + " con " + pkg + (GMAPS.equals(pkg) ? " modo " + gMode(s) : ""));
         start(a, i, geoIntent(lat, lon, name));
+    }
+
+    /** Modalità di Google Maps: moto = auto (d), monopattino = bici (b). */
+    static String gMode(Store s) {
+        return s.isScooter() ? "b" : "d";
     }
 
     /** Ricerca libera quando non abbiamo le coordinate. */
     static void search(Activity a, Store s, String query) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query)));
         String pkg = pick(a, s.navApp());
+        if (GMAPS.equals(pkg)) {
+            // Google Maps cerca l'indirizzo e parte subito in navigazione, col mezzo giusto
+            Intent g = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(query) + "&mode=" + gMode(s)));
+            g.setPackage(GMAPS);
+            Dbg.log("nav", "Google Maps verso \"" + query + "\" modo " + gMode(s));
+            start(a, g, new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))));
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query)));
         Intent fallback = new Intent(i);
         if (pkg != null) i.setPackage(pkg);
         start(a, i, fallback);

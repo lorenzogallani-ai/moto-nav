@@ -147,6 +147,7 @@ public class Bridge extends Service {
                 userCode = null;
                 autoIphoneGps();
                 screenWhileCharging();
+                ClaudeActivity.closeFirefoxIfIdle(this);
                 pollCommands(issue);
                 long now = System.currentTimeMillis();
                 if ((Dbg.seq() != lastDiarySeq && now - lastDiaryAt > 4000) || now - lastDiaryAt > 30000) {

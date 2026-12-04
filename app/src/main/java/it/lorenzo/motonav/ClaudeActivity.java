@@ -47,12 +47,43 @@ public class ClaudeActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(HOME)).setPackage(pkg)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 c.startActivity(i);
+                c.getSharedPreferences("motonav", MODE_PRIVATE).edit().putLong("claudeOpenedAt", System.currentTimeMillis()).apply();
                 Dbg.log("claude", "aperto in " + pkg);
                 return true;
             } catch (Exception ignored) {
             }
         }
         return false;
+    }
+
+    /**
+     * Chiude Firefox appena non è più in primo piano, per non appesantire l'orologio.
+     * Android chiude solo le app in sottofondo: se Firefox è aperto davanti a te non succede nulla.
+     * L'accesso a claude.ai resta salvato.
+     */
+    static void closeFirefoxIfIdle(android.content.Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("motonav", MODE_PRIVATE);
+        long at = p.getLong("claudeOpenedAt", 0);
+        if (at == 0) return;
+        if (System.currentTimeMillis() - at > 3 * 60 * 60 * 1000L) {
+            p.edit().putLong("claudeOpenedAt", 0).apply();
+            return;
+        }
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(ACTIVITY_SERVICE);
+            boolean front = false;
+            for (android.app.ActivityManager.RunningAppProcessInfo pi : am.getRunningAppProcesses()) {
+                for (String pkg : FIREFOX)
+                    if (pi.processName != null && pi.processName.startsWith(pkg)
+                            && pi.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) front = true;
+            }
+            if (front) return;
+            for (String pkg : FIREFOX) am.killBackgroundProcesses(pkg);
+            p.edit().putLong("claudeOpenedAt", 0).apply();
+            Dbg.log("claude", "Firefox chiuso dopo l'uso");
+        } catch (Exception e) {
+            Dbg.log("claude", "chiusura Firefox: " + e);
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

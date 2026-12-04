@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ClaudeActivity.closeFirefoxIfIdle(this);
         showBattery(registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
         renderDests();
         Gps.assistIfStale(this, online());

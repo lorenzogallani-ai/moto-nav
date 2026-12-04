@@ -357,6 +357,10 @@ public class Bridge extends Service {
                     return "schermo acceso in carica: " + on;
                 }
                 return screenTimeout(b.isEmpty() ? "30" : b);
+            case "apk":
+                return w.length > 1 ? downloadApk(w[1], "App") : "uso: apk URL";
+            case "firefox":
+                return downloadApk(FIREFOX_URL, "Firefox 143");
             case "ui":
                 if ("open".equals(b)) return openSettings(w.length > 2 ? w[2] : "");
                 return KeyService.ui(w);
@@ -545,10 +549,6 @@ public class Bridge extends Service {
             case "dev": a = android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS; break;
             case "access": a = android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS; break;
             case "wifi": a = android.provider.Settings.ACTION_WIFI_SETTINGS; break;
-            case "apk":
-                return w.length > 1 ? downloadApk(w[1], "App") : "uso: apk URL";
-            case "firefox":
-                return downloadApk(FIREFOX_URL, "Firefox 143");
             case "claude":
                 startActivity(new Intent(this, ClaudeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return "aperto Claude";

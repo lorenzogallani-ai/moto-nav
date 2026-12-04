@@ -145,6 +145,7 @@ public class Bridge extends Service {
                 }
                 linked = true;
                 userCode = null;
+                autoIphoneGps();
                 pollCommands(issue);
                 long now = System.currentTimeMillis();
                 if ((Dbg.seq() != lastDiarySeq && now - lastDiaryAt > 4000) || now - lastDiaryAt > 30000) {
@@ -348,6 +349,9 @@ public class Bridge extends Service {
                 if ("xtra".equals(b)) return Gps.assist(this);
                 if ("reset".equals(b)) return Gps.reset(this);
                 return gpsLine();
+            case "ui":
+                if ("open".equals(b)) return openSettings(w.length > 2 ? w[2] : "");
+                return KeyService.ui(w);
             case "ig":
                 if ("on".equals(b)) {
                     startService(new Intent(this, IphoneGpsService.class));
@@ -387,7 +391,7 @@ public class Bridge extends Service {
                 return update();
             case "help":
                 return "ping · stato · log N · sc start|stop|int|sniff on/off/all|poll on/off|read DST REG LEN|scan [DST FROM TO]|dump|diff|pick MAC (scritture disattivate)"
-                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
+                        + " · hid start|stop|diag|key BITS|raw HEX|kb HEX|forget|adv · gps on|off|xtra|reset · ig [on|off|mock on|off] · ui dump|click testo [n]|find testo|scroll|back|home|tap x y|wait ms|open about|dev|access|wifi|igps · nav testo|lat,lon · open home|scooter|remote · sh comando · prefs · set chiave valore · bt · tz [Europe/Rome] · launch pacchetto · update";
             default:
                 return "comando sconosciuto (help)";
         }
@@ -524,6 +528,22 @@ public class Bridge extends Service {
         } catch (Exception e) {
             return "OsmAnd non risponde: " + e.getMessage();
         }
+    }
+
+    private String openSettings(String what) {
+        String a;
+        switch (what) {
+            case "about": a = android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS; break;
+            case "dev": a = android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS; break;
+            case "access": a = android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS; break;
+            case "wifi": a = android.provider.Settings.ACTION_WIFI_SETTINGS; break;
+            case "igps":
+                startActivity(new Intent(this, IphoneGpsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return "aperta la prova GPS iPhone";
+            default: a = android.provider.Settings.ACTION_SETTINGS;
+        }
+        startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        return "aperto " + a;
     }
 
     private String open(String what) {
@@ -723,6 +743,22 @@ public class Bridge extends Service {
 
     // ===================== stato complessivo =====================
 
+    /** Sull'hotspot dell'iPhone il GPS dell'iPhone parte da solo e passa a tutte le app. */
+    private void autoIphoneGps() {
+        if (!prefs.getBoolean("igAuto", true)) return;
+        if (!IphoneGps.HOTSPOT_IP.equals(IphoneGps.findHost(this))) return;
+        if (!IphoneGps.isRunning()) {
+            startService(new Intent(this, IphoneGpsService.class));
+            Dbg.log("igps", "hotspot iPhone: GPS dall'iPhone avviato da solo");
+        }
+        if (!IphoneGps.mockOn && IphoneGps.valid && System.currentTimeMillis() - lastMockTry > 60000) {
+            lastMockTry = System.currentTimeMillis();
+            IphoneGps.setMock(this, true);
+        }
+    }
+
+    private long lastMockTry = 0;
+
     private String snapshot() {
         StringBuilder sb = new StringBuilder();
         Intent bat = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -733,7 +769,9 @@ public class Bridge extends Service {
         ScooterService s = ScooterService.instance;
         if (s != null) sb.append("  ").append(s.internals()).append('\n');
         sb.append("TELECOMANDO: ").append(RemoteService.status).append(" · ").append(RemoteService.diag()).append('\n');
-        sb.append("GPS: ").append(gpsLine());
+        sb.append("GPS: ").append(gpsLine()).append('\n');
+        sb.append("IPHONE: ").append(IphoneGps.status(this)).append('\n');
+        sb.append("MANI: ").append(KeyService.instance != null ? "attive" : "spente (accessibilità)");
         return sb.toString();
     }
 

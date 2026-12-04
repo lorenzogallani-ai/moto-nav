@@ -1,6 +1,13 @@
 package it.lorenzo.motonav;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
@@ -98,5 +105,157 @@ public class KeyService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+    }
+
+    // ===================== mani a distanza (banco prove) =====================
+
+    static String ui(String[] w) {
+        KeyService k = instance;
+        if (k == null) return "servizio accessibilità di MotoNav spento: va acceso a mano in Impostazioni → Accessibilità";
+        String sub = w.length > 1 ? w[1].toLowerCase(Locale.ROOT) : "dump";
+        String rest = join(w, 2);
+        try {
+            switch (sub) {
+                case "dump":
+                    return k.dump();
+                case "click": {
+                    int n = 1;
+                    String t = rest;
+                    int sp = t.lastIndexOf(' ');
+                    if (sp > 0) {
+                        try {
+                            n = Integer.parseInt(t.substring(sp + 1));
+                            t = t.substring(0, sp);
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+                    StringBuilder r = new StringBuilder();
+                    for (int i = 0; i < n; i++) {
+                        r.append(k.click(t)).append(i < n - 1 ? " · " : "");
+                        if (n > 1) Thread.sleep(250);
+                    }
+                    return r.toString();
+                }
+                case "find":
+                    return k.scrollTo(rest);
+                case "scroll":
+                    return k.scroll(!"up".equals(rest)) ? "scorso" : "niente da scorrere";
+                case "back":
+                    return "indietro " + k.performGlobalAction(GLOBAL_ACTION_BACK);
+                case "home":
+                    return "home " + k.performGlobalAction(GLOBAL_ACTION_HOME);
+                case "tap":
+                    return k.tap(Float.parseFloat(w[2]), Float.parseFloat(w[3]));
+                case "wait":
+                    Thread.sleep(Long.parseLong(rest));
+                    return "atteso " + rest + " ms";
+                default:
+                    return "ui dump | click testo [volte] | find testo | scroll [up] | back | home | tap x y | wait ms";
+            }
+        } catch (Exception e) {
+            return "errore " + e;
+        }
+    }
+
+    private static String join(String[] w, int from) {
+        StringBuilder b = new StringBuilder();
+        for (int i = from; i < w.length; i++) b.append(i > from ? " " : "").append(w[i]);
+        return b.toString();
+    }
+
+    private AccessibilityNodeInfo root() {
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        if (r == null && android.os.Build.VERSION.SDK_INT >= 21) {
+            for (android.view.accessibility.AccessibilityWindowInfo wi : getWindows()) {
+                if (wi.isActive() && wi.getRoot() != null) return wi.getRoot();
+            }
+        }
+        return r;
+    }
+
+    private String dump() {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return "schermo non leggibile";
+        StringBuilder sb = new StringBuilder("app: " + r.getPackageName() + "\n");
+        walk(r, 0, sb);
+        return sb.length() > 6000 ? sb.substring(0, 6000) + "…" : sb.toString();
+    }
+
+    private void walk(AccessibilityNodeInfo n, int d, StringBuilder sb) {
+        if (n == null || sb.length() > 6500) return;
+        CharSequence t = n.getText(), cd = n.getContentDescription();
+        String label = t != null ? t.toString() : cd != null ? cd.toString() : "";
+        if (label.trim().length() > 0 || n.isScrollable()) {
+            Rect b = new Rect();
+            n.getBoundsInScreen(b);
+            sb.append(n.isClickable() ? "[*] " : n.isScrollable() ? "[↕] " : "    ")
+                    .append(label.replace('\n', ' ')).append(n.isChecked() ? " ✓" : "")
+                    .append("  @").append(b.centerX()).append(',').append(b.centerY()).append('\n');
+        }
+        for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), d + 1, sb);
+    }
+
+    private AccessibilityNodeInfo find(AccessibilityNodeInfo n, String want) {
+        if (n == null) return null;
+        CharSequence t = n.getText(), cd = n.getContentDescription();
+        String l = (t != null ? t.toString() : cd != null ? cd.toString() : "").toLowerCase(Locale.ROOT);
+        if (l.length() > 0 && l.contains(want)) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo f = find(n.getChild(i), want);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    private String click(String text) {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return "schermo non leggibile";
+        String want = text.toLowerCase(Locale.ROOT);
+        AccessibilityNodeInfo n = find(r, want);
+        if (n == null) return "non trovo \"" + text + "\"";
+        AccessibilityNodeInfo c = n;
+        while (c != null && !c.isClickable()) c = c.getParent();
+        if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "toccato \"" + text + "\"";
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        return tap(b.centerX(), b.centerY());
+    }
+
+    private boolean scroll(boolean down) {
+        AccessibilityNodeInfo r = root();
+        List<AccessibilityNodeInfo> q = new ArrayList<>();
+        q.add(r);
+        while (!q.isEmpty()) {
+            AccessibilityNodeInfo n = q.remove(0);
+            if (n == null) continue;
+            if (n.isScrollable())
+                return n.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+            for (int i = 0; i < n.getChildCount(); i++) q.add(n.getChild(i));
+        }
+        return false;
+    }
+
+    private String scrollTo(String text) throws InterruptedException {
+        String want = text.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < 4; i++) {
+            if (find(root(), want) != null) return "trovato \"" + text + "\"";
+            scroll(false);
+            Thread.sleep(300);
+        }
+        for (int i = 0; i < 15; i++) {
+            if (find(root(), want) != null) return "trovato \"" + text + "\"";
+            if (!scroll(true)) break;
+            Thread.sleep(400);
+        }
+        return find(root(), want) != null ? "trovato \"" + text + "\"" : "non trovo \"" + text + "\"";
+    }
+
+    private String tap(float x, float y) {
+        if (android.os.Build.VERSION.SDK_INT < 24) return "tocco non disponibile";
+        Path p = new Path();
+        p.moveTo(x, y);
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build();
+        return "tocco a " + (int) x + "," + (int) y + " " + dispatchGesture(g, null, null);
     }
 }

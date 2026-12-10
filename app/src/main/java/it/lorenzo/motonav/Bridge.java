@@ -73,6 +73,7 @@ public class Bridge extends Service {
     private volatile boolean running = false;
     private Thread worker;
     private String etag = null;
+    private boolean fullWindow = false;
     private long lastDiarySeq = -1, lastDiaryAt = 0;
 
     @Override
@@ -269,10 +270,18 @@ public class Bridge extends Service {
     private void pollCommands(int issue) throws Exception {
         long last = prefs.getLong("bridgeLastCmd", 0);
         String since = iso(System.currentTimeMillis() - 6L * 3600 * 1000);
-        Resp r = api("GET", "/repos/" + REPO + "/issues/" + issue + "/comments?per_page=100&since=" + since, null, etag);
+        String base = "/repos/" + REPO + "/issues/" + issue + "/comments?per_page=100&since=" + since;
+        // con la prima pagina piena i commenti nuovi finiscono nelle pagine dopo: niente "non cambiato" (304) in quel caso
+        Resp r = api("GET", base, null, fullWindow ? null : etag);
         if (r.code == 304) return;
         etag = r.etag;
         JSONArray a = new JSONArray(r.body);
+        fullWindow = a.length() >= 100;
+        // più di 100 commenti nella finestra: GitHub li dà dal più vecchio, quindi leggo anche le pagine dopo
+        for (int page = 2; page <= 10 && a.length() == (page - 1) * 100; page++) {
+            JSONArray more = new JSONArray(api("GET", base + "&page=" + page, null).body);
+            for (int i = 0; i < more.length(); i++) a.put(more.get(i));
+        }
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i);
             long id = o.getLong("id");

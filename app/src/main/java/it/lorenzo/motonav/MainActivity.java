@@ -310,7 +310,7 @@ public class MainActivity extends Activity {
 
     /** Tessera CARPLAY: apre DiPlay, che collega da solo l'iPhone ("Connect when DiPlay opens"). */
     private LinearLayout carPlayTile() {
-        LinearLayout t = tile(R.drawable.ic_car, null, "CARPLAY");
+        LinearLayout t = tile(store.isWater() ? R.drawable.ic_jetski : R.drawable.ic_moto, null, "CARPLAY");
         ((TextView) t.getTag()).setText("Mappe, musica e Siri dall'iPhone");
         t.setOnClickListener(v -> openCarPlay());
         return t;

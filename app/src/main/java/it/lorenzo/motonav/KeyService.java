@@ -157,6 +157,8 @@ public class KeyService extends AccessibilityService {
                 }
                 case "find":
                     return k.scrollTo(rest);
+                case "type":
+                    return k.type(rest);
                 case "scroll":
                     return k.scroll(!"up".equals(rest)) ? "scorso" : "niente da scorrere";
                 case "back":
@@ -169,7 +171,7 @@ public class KeyService extends AccessibilityService {
                     Thread.sleep(Long.parseLong(rest));
                     return "atteso " + rest + " ms";
                 default:
-                    return "ui dump | click testo [volte] | find testo | scroll [up] | back | home | tap x y | wait ms";
+                    return "ui dump | click testo [volte] | find testo | type testo | scroll [up] | back | home | tap x y | wait ms";
             }
         } catch (Exception e) {
             return "errore " + e;
@@ -222,6 +224,28 @@ public class KeyService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo f = find(n.getChild(i), want);
             if (f != null) return f;
+        }
+        return null;
+    }
+
+    /** Scrive il testo nel primo campo modificabile (quello col cursore, se c'è): serve per i campi numerici delle app. */
+    private String type(String text) {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return "nessuna schermata";
+        AccessibilityNodeInfo f = r.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (f == null || !f.isEditable()) f = firstEditable(r);
+        if (f == null) return "nessun campo da scrivere";
+        android.os.Bundle b = new android.os.Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        return "scritto \"" + text + "\": " + f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+    }
+
+    private AccessibilityNodeInfo firstEditable(AccessibilityNodeInfo n) {
+        if (n == null) return null;
+        if (n.isEditable()) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo c = firstEditable(n.getChild(i));
+            if (c != null) return c;
         }
         return null;
     }

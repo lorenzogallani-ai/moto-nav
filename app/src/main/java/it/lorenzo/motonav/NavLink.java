@@ -27,6 +27,9 @@ final class NavLink {
     static volatile boolean active = false;
     static volatile long lastNavSeen = 0;
     static volatile String fgPkg = "";
+    /** Ultima volta che DiPlay (CarPlay) era davanti: intanto il Wi-Fi è in Wi-Fi Direct con l'iPhone. */
+    static volatile long lastCarPlaySeen = 0;
+    static final long CARPLAY_QUIET_MS = 10 * 60 * 1000L;
 
     private static SharedPreferences p(Context c) {
         return c.getSharedPreferences("motonav", Context.MODE_PRIVATE);
@@ -60,6 +63,7 @@ final class NavLink {
             if (isNavApp(now) && !active) start(c, "navigatore aperto");
         }
         if (isNavApp(fgPkg)) lastNavSeen = System.currentTimeMillis();
+        if (fgPkg.startsWith(MainActivity.DIPLAY)) lastCarPlaySeen = System.currentTimeMillis();
         if (active && !onHotspot(c) && System.currentTimeMillis() - lastJoinTry > 8000) joinHotspot(c);
         safetyNet(c);
         if (active && System.currentTimeMillis() - lastNavSeen > IDLE_MS) stop(c, "navigatore chiuso da " + (IDLE_MS / 60000) + " min");
@@ -169,6 +173,11 @@ final class NavLink {
      * riabilita tutte le reti salvate così si ricollega da solo a casa o in ufficio.
      */
     static void safetyNet(Context c) {
+        // con CarPlay attivo il Wi-Fi è impegnato col Wi-Fi Direct: niente ricerche di reti, fanno scattare audio e video
+        if (System.currentTimeMillis() - lastCarPlaySeen < CARPLAY_QUIET_MS) {
+            noWifiSince = 0;
+            return;
+        }
         try {
             WifiManager wm = wm(c);
             WifiInfo cur = wm.getConnectionInfo();

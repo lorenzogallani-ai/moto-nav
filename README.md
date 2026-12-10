@@ -3,7 +3,10 @@
 Schermata Home su misura per lo smartwatch Ticwris Max 4G (Android 7.1), pensata per usarlo come navigatore in moto.
 
 ## Cosa fa
-- **Due modalità, MOTO e MONOPATTINO** (interruttore sotto l'orologio). In moto il percorso è da moto e compare il logo R1200R; in monopattino il percorso è da bici (ciclabili) e compare il pulsante **CRUSCOTTO SEGWAY**.
+- **Tre modalità: MOTO, MONOPATTINO e MOTO D'ACQUA** (pastiglia in alto a sinistra).
+  - **Moto**: tessera **CARPLAY**, che apre DiPlay e collega l'iPhone: mappe, musica e Siri girano sull'iPhone in tasca (percorsi da auto).
+  - **Monopattino**: **CRUSCOTTO SEGWAY** e **NAVIGATORE** con Google Maps in bici sull'orologio (CarPlay non ha percorsi in bici).
+  - **Moto d'acqua**: **METEO**, **CARTA** e **CARPLAY**.
 - **Batteria** in alto a destra (gialla sotto il 30%, rossa sotto il 15%).
 - **Pulsantoni destinazione** (fino a 8): un tocco avvia subito la navigazione.
   - Tieni premuto un pulsante per cambiarne nome/indirizzo o eliminarlo; **+** ne aggiunge uno.
@@ -23,6 +26,11 @@ Schermata Home su misura per lo smartwatch Ticwris Max 4G (Android 7.1), pensata
 **Funziona senza internet** (niente SIM né Wi-Fi in uso): OsmAnd naviga con le mappe scaricate, e gli indirizzi di pulsanti e CERCA li cerca OsmAnd nelle mappe offline vicino alla tua posizione. Telecomando iPhone, Siri e cruscotto Segway usano solo il Bluetooth. Il Wi-Fi serve solo una volta, per installare le app e scaricare le mappe.
 
 La navigazione vera e propria (mappe, percorso, voce) la fa **OsmAnd**: MotoNav gli passa la destinazione col profilo Moto.
+
+## CarPlay (DiPlay)
+- DiPlay 0.2.22 (github.com/shihabal3amri/DiPlay) è installato sull'orologio e si collega all'iPhone in **Wi-Fi Direct a 2,4 GHz** (l'hotspot dell'orologio non si accende senza SIM).
+- In DiPlay va acceso "Connect when DiPlay opens", così la tessera CARPLAY collega l'iPhone senza altri tocchi.
+- Mentre CarPlay è collegato MotoNav non cerca reti Wi-Fi (disturberebbero audio e video) e il banco prove resta offline: l'iPhone non fa hotspot.
 
 ## Installazione sull'orologio
 1. Ogni modifica caricata su `main` viene compilata automaticamente (scheda **Actions**).

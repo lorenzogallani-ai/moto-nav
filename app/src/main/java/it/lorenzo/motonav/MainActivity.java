@@ -219,8 +219,9 @@ public class MainActivity extends Activity {
         } else {
             dashBtn = null;
         }
+        musSub = null; // MUSICA è passata a CarPlay (moto e moto d'acqua)
         if (store.isWater()) {
-            // moto d'acqua: meteo, carta nautica e rientro al porto
+            // moto d'acqua: meteo, carta nautica e CarPlay (mappe, musica e Siri dall'iPhone)
             LinearLayout tWx = tile(R.drawable.ic_wind, null, "METEO");
             wxSub = (TextView) tWx.getTag();
             wxSub.setText(WeatherActivity.summary(store));
@@ -231,23 +232,22 @@ public class MainActivity extends Activity {
             chSub.setText(portLine());
             tCh.setOnClickListener(v -> openChart());
             tiles.addView(tCh, tileLp());
-            LinearLayout tRet = tile(R.drawable.ic_home, null, "RIENTRO");
-            ((TextView) tRet.getTag()).setText("al porto di " + store.portName());
-            tRet.setOnClickListener(v -> Nav.go(this, store, store.portLat(), store.portLon(), "Porto " + store.portName()));
-            tiles.addView(tRet, tileLp());
+            tiles.addView(carPlayTile(), tileLp());
             navSub = null;
-            musSub = null;
-        } else {
+        } else if (store.isScooter()) {
+            // monopattino: CarPlay ha solo percorsi da auto, quindi resta Google Maps in bici sull'orologio
             wxSub = null;
             chSub = null;
             LinearLayout tNav = tile(R.drawable.ic_nav, null, "NAVIGATORE");
             navSub = (TextView) tNav.getTag();
             tNav.setOnClickListener(v -> showDest());
             tiles.addView(tNav, tileLp());
-            LinearLayout tMus = tile(R.drawable.ic_note, null, "MUSICA");
-            musSub = (TextView) tMus.getTag();
-            tMus.setOnClickListener(v -> startActivity(new Intent(this, RemoteActivity.class)));
-            tiles.addView(tMus, tileLp());
+        } else {
+            // moto: tutto da CarPlay
+            wxSub = null;
+            chSub = null;
+            navSub = null;
+            tiles.addView(carPlayTile(), tileLp());
         }
         LinearLayout.LayoutParams tilesLp = new LinearLayout.LayoutParams(-1, 0, 1f);
         tilesLp.setMargins(0, dp(3), 0, dp(3));
@@ -304,6 +304,27 @@ public class MainActivity extends Activity {
         frame.addView(home, new FrameLayout.LayoutParams(-1, -1));
         frame.addView(dest, new FrameLayout.LayoutParams(-1, -1));
         return frame;
+    }
+
+    static final String DIPLAY = "com.shihab.diplay";
+
+    /** Tessera CARPLAY: apre DiPlay, che collega da solo l'iPhone ("Connect when DiPlay opens"). */
+    private LinearLayout carPlayTile() {
+        LinearLayout t = tile(R.drawable.ic_car, null, "CARPLAY");
+        ((TextView) t.getTag()).setText("Mappe, musica e Siri dall'iPhone");
+        t.setOnClickListener(v -> openCarPlay());
+        return t;
+    }
+
+    private void openCarPlay() {
+        Intent i = getPackageManager().getLaunchIntentForPackage(DIPLAY);
+        if (i == null) {
+            toast("DiPlay non è installato");
+            return;
+        }
+        NavLink.lastCarPlaySeen = System.currentTimeMillis();
+        Dbg.log("carplay", "apro DiPlay");
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     /** Tessera della Home: icona in un cerchio colorato, nome e una riga di stato sotto (salvata nel tag). */

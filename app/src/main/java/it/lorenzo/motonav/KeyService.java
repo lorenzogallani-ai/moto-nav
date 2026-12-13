@@ -220,7 +220,9 @@ public class KeyService extends AccessibilityService {
         if (n == null) return null;
         CharSequence t = n.getText(), cd = n.getContentDescription();
         String l = (t != null ? t.toString() : cd != null ? cd.toString() : "").toLowerCase(Locale.ROOT);
-        if (l.length() > 0 && l.contains(want)) return n;
+        // "=TESTO" cerca il testo esatto (es. "=install" trova il pulsante e non la frase che contiene "install")
+        boolean hit = want.startsWith("=") ? l.equals(want.substring(1)) : l.contains(want);
+        if (l.length() > 0 && hit) return n;
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo f = find(n.getChild(i), want);
             if (f != null) return f;

@@ -367,6 +367,15 @@ public class Bridge extends Service {
                 if ("reset".equals(b)) return Gps.reset(this);
                 return gpsLine();
             case "schermo":
+                if ("sveglia".equals(b)) {
+                    // accende lo schermo per 30 s: serve per toccare INSTALLA da remoto a schermo spento
+                    android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+                    @SuppressWarnings("deprecation")
+                    android.os.PowerManager.WakeLock wl = pm.newWakeLock(android.os.PowerManager.FULL_WAKE_LOCK
+                            | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP | android.os.PowerManager.ON_AFTER_RELEASE, "motonav:sveglia");
+                    wl.acquire(30000);
+                    return "schermo acceso per 30 s";
+                }
                 if ("carica".equals(b)) {
                     boolean on = !(w.length > 2 && "off".equals(w[2]));
                     prefs.edit().putBoolean("screenOnCharging", on).apply();

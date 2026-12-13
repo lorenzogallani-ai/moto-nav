@@ -102,7 +102,22 @@ final class IphoneGps {
     }
 
     private static void loop(Context c) {
+        int fails = 0;
         while (running) {
+            // senza hotspot dell'iPhone (e senza indirizzo scritto a mano) non c'è nessun iPhone da cercare:
+            // aspetto in silenzio invece di riprovare ogni 2 secondi, che consuma batteria per niente
+            String manual = c.getSharedPreferences("motonav", Context.MODE_PRIVATE).getString("igHost", "");
+            if ((manual == null || manual.trim().isEmpty()) && !NavLink.onHotspot(c)) {
+                state = "In attesa dell'hotspot dell'iPhone (ora: " + wifiName(c) + ")";
+                valid = false;
+                fails = 0;
+                try {
+                    Thread.sleep(30000);
+                } catch (InterruptedException ie) {
+                    break;
+                }
+                continue;
+            }
             host = findHost(c);
             int p = port(c);
             state = "Cerco l'iPhone su " + host + ":" + p + "…";
@@ -113,6 +128,7 @@ final class IphoneGps {
                 s.setSoTimeout(5000); // se per 5 s non arriva nulla, la connessione è caduta
                 connectedAt = SystemClock.elapsedRealtime();
                 state = "Collegato all'iPhone";
+                fails = 0;
                 Dbg.log("igps", "collegato a " + host + ":" + p);
                 BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), "US-ASCII"));
                 String line;
@@ -140,8 +156,11 @@ final class IphoneGps {
             }
             if (!running) break;
             reconnects++;
+            fails++;
+            // 2, 4, 8, 16, 32 s e poi al massimo un tentativo al minuto
+            long wait = Math.min(60000L, 2000L << Math.min(fails - 1, 5));
             try {
-                Thread.sleep(2000);
+                Thread.sleep(wait);
             } catch (InterruptedException ie) {
                 break;
             }
